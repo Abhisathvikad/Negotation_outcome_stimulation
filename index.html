@@ -1,0 +1,218 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign In - Negotiation Simulator</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      max-width: 400px;
+      margin: 80px auto;
+      padding: 20px;
+      border: 1px solid #2c3e50;
+      border-radius: 8px;
+      box-shadow: 0 0 15px rgba(44, 62, 80, 0.3);
+      background: #f0f4f8;
+      color: #2c3e50;
+    }
+    h2 {
+      text-align: center;
+      margin-bottom: 30px;
+      color: #34495e;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 20px;
+      box-sizing: border-box;
+      border: 1.5px solid #2980b9;
+      border-radius: 4px;
+      font-size: 16px;
+      transition: border-color 0.3s ease;
+    }
+    input[type="text"]:focus,
+    input[type="password"]:focus {
+      border-color: #f39c12;
+      outline: none;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      font-size: 18px;
+      background-color: #2980b9;
+      border: none;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background-color 0.3s ease;
+    }
+    button:hover {
+      background-color: #f39c12;
+    }
+    .message {
+      margin-top: 15px;
+      text-align: center;
+      font-weight: 600;
+    }
+    .message.error {
+      color: #e74c3c;
+    }
+    .message.success {
+      color: #27ae60;
+    }
+    .toggle-link {
+      margin-top: 20px;
+      text-align: center;
+      color: #2980b9;
+      cursor: pointer;
+      text-decoration: underline;
+      user-select: none;
+      font-weight: 600;
+    }
+    .toggle-link:hover {
+      color: #f39c12;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="sign-in-form">
+    <h2>Sign In</h2>
+
+    <label for="username">Username</label>
+    <input type="text" id="username" placeholder="Enter username" />
+
+    <label for="password">Password</label>
+    <input type="password" id="password" placeholder="Enter password" />
+
+    <button onclick="signIn()">Sign In</button>
+
+    <div class="message error" id="message"></div>
+
+    <div class="toggle-link" onclick="showRegisterForm()">Don't have an account? Create account</div>
+  </div>
+
+  <div id="register-form" style="display:none;">
+    <h2>Create Account</h2>
+
+    <label for="reg-username">Username</label>
+    <input type="text" id="reg-username" placeholder="Choose username" />
+
+    <label for="reg-password">Password</label>
+    <input type="password" id="reg-password" placeholder="Choose password" />
+
+    <label for="reg-password2">Confirm Password</label>
+    <input type="password" id="reg-password2" placeholder="Confirm password" />
+
+    <button onclick="register()">Register</button>
+
+    <div class="message error" id="reg-message"></div>
+
+    <div class="toggle-link" onclick="showSignInForm()">Already have an account? Sign In</div>
+  </div>
+
+ <script>
+  // Updated backend URL
+  const API_BASE = 'http://localhost:5000';
+
+  function clearMessages() {
+    document.getElementById('message').textContent = '';
+    document.getElementById('reg-message').textContent = '';
+    document.getElementById('reg-message').className = 'message error';
+    document.getElementById('message').className = 'message error';
+  }
+
+  function showRegisterForm() {
+    clearMessages();
+    document.getElementById('sign-in-form').style.display = 'none';
+    document.getElementById('register-form').style.display = 'block';
+  }
+
+  function showSignInForm() {
+    clearMessages();
+    document.getElementById('register-form').style.display = 'none';
+    document.getElementById('sign-in-form').style.display = 'block';
+  }
+
+  async function signIn() {
+    clearMessages();
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    const messageDiv = document.getElementById('message');
+
+    if (!username || !password) {
+      messageDiv.textContent = 'Please enter both username and password.';
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        window.location.href = `negotiation.html?user=${encodeURIComponent(username)}`;
+      } else {
+        messageDiv.textContent = data.message || 'Login failed';
+      }
+    } catch (err) {
+      messageDiv.textContent = 'Network or server error. Is the backend running?';
+      console.error(err);
+    }
+  }
+
+  async function register() {
+    clearMessages();
+    const username = document.getElementById('reg-username').value.trim();
+    const password = document.getElementById('reg-password').value;
+    const password2 = document.getElementById('reg-password2').value;
+    const messageDiv = document.getElementById('reg-message');
+
+    if (!username || !password || !password2) {
+      messageDiv.textContent = 'Please fill all fields.';
+      return;
+    }
+    if (password !== password2) {
+      messageDiv.textContent = 'Passwords do not match.';
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        messageDiv.className = 'message success';
+        messageDiv.textContent = data.message || 'Registered!';
+        setTimeout(() => showSignInForm(), 1500);
+      } else {
+        messageDiv.textContent = data.message || 'Registration failed';
+      }
+    } catch (err) {
+      messageDiv.textContent = 'Network or server error. Is the backend running?';
+      console.error(err);
+    }
+  }
+</script>
+
+
+
+</body>
+</html>

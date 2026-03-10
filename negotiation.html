@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Negotiation Simulator</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #f0f4f8;
+      color: #2c3e50;
+      border-radius: 8px;
+      box-shadow: 0 0 15px rgba(44, 62, 80, 0.2);
+      position: relative;
+    }
+    h1 { text-align: center; margin-bottom: 30px; color: #34495e; }
+    label { display: block; font-weight: 600; margin-top: 15px; margin-bottom: 6px; }
+    input, textarea, select {
+      width: 100%; padding: 8px; border: 1.5px solid #2980b9;
+      border-radius: 4px; font-size: 16px; box-sizing: border-box;
+    }
+    textarea { resize: vertical; min-height: 60px; }
+    button {
+      margin-top: 25px; width: 100%; padding: 12px; font-size: 18px;
+      background-color: #2980b9; border: none; color: white; border-radius: 6px;
+      cursor: pointer; font-weight: 700;
+    }
+    button:hover { background-color: #f39c12; }
+    .party-input {
+      margin-bottom: 20px; padding: 12px; border: 1px solid #ddd;
+      border-radius: 6px; background: white;
+    }
+    .result {
+      margin-top: 30px; font-size: 18px; font-weight: 700;
+      text-align: left; color: #2c3e50;
+    }
+    /* Small circular Logout button top-right */
+    .logout-btn {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      width: 32px;
+      height: 32px;
+      background: #e74c3c;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+    .logout-btn:hover {
+      background: #c0392b;
+    }
+    /* Container for chart */
+    #chartContainer {
+      width: 100%;
+      height: 200px;
+      margin-top: 20px;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <!-- Logout button -->
+  <button class="logout-btn" onclick="logout()">⎋</button>
+
+  <h1>Multi-Party Negotiation Simulator</h1>
+
+  <label for="domain">Select Industry</label>
+  <select id="domain" onchange="createPartyInputs()">
+    <option value="business">Business</option>
+    <option value="medical">Medical</option>
+    <option value="education">Education</option>
+    <option value="agriculture">Agriculture</option>
+    <option value="transportation">Transportation</option>
+    <option value="energy">Energy</option>
+  </select>
+
+  <label for="dealOn">Deal On</label>
+  <input type="text" id="dealOn" placeholder="Enter deal subject (e.g., contract, hospital service, online course)" />
+
+  <label for="partyCount">Number of Parties</label>
+  <input type="number" id="partyCount" min="1" max="10" value="2" />
+
+  <button onclick="createPartyInputs()">Set Parties</button>
+
+  <form id="negotiationForm" style="margin-top: 20px;">
+    <!-- Dynamic party inputs -->
+  </form>
+
+  <button onclick="evaluateNegotiation()">Evaluate Deal</button>
+
+  <div class="result" id="result"></div>
+  <div id="chartContainer">
+    <canvas id="resultChart"></canvas>
+  </div>
+
+  <script>
+let chartInstance = null;
+
+function createPartyInputs() {
+  const partyCount = parseInt(document.getElementById('partyCount').value);
+  const form = document.getElementById('negotiationForm');
+  form.innerHTML = '';
+
+  if (isNaN(partyCount) || partyCount < 1 || partyCount > 10) {
+    alert('Please enter a valid number of parties (1-10).');
+    return;
+  }
+
+  for (let i = 1; i <= partyCount; i++) {
+    const div = document.createElement('div');
+    div.className = 'party-input';
+    div.innerHTML = `
+      <h3>Party ${i}</h3>
+      <label for="condition${i}">Conditions (enter requirements, promises, or offers, one per line)</label>
+      <textarea id="condition${i}" placeholder="e.g., Low cost during peak usage&#10;24/7 support&#10;High security"></textarea>
+      <small style="color:#555; display:block; margin-top:4px;">
+        ⚙️ Same input always produces same score. Each line is scored based on keywords.
+      </small>
+    `;
+    form.appendChild(div);
+  }
+}
+
+function evaluateNegotiation() {
+  const partyCount = parseInt(document.getElementById('partyCount').value);
+  const dealOn = document.getElementById('dealOn').value.trim();
+  const domain = document.getElementById('domain').value;
+  const resultDiv = document.getElementById('result');
+
+  if (!dealOn) {
+    alert('Please enter the deal subject.');
+    return;
+  }
+
+  const keywords = {
+    'low': 2, 'high': 2, 'cheap': 3, 'expensive': -1,
+    'fast': 2, 'secure': 3, '24/7': 3, 'support': 1,
+    'quality': 2, 'reliable': 2, 'scalable': 2, 'flexible': 2,
+    'guaranteed': 2, 'backup': 2, 'recovery': 2, 'ai': 3
+  };
+
+  let results = [];
+  let bestParty = -1;
+  let bestScore = -Infinity;
+  let scores = [];
+
+  for (let i = 1; i <= partyCount; i++) {
+    const condition = document.getElementById(`condition${i}`).value.trim();
+    if (!condition) {
+      alert(`Please enter conditions for Party ${i}.`);
+      return;
+    }
+
+    const lines = condition.split('\n').filter(line => line.trim() !== '');
+    let totalScore = 0;
+    let lineScores = [];
+
+    lines.forEach(line => {
+      const words = line.toLowerCase().split(/\s+/);
+      let lineScore = 0;
+      words.forEach(word => { if (keywords[word]) lineScore += keywords[word]; });
+      lineScore += words.length * 0.1; // minor word count contribution
+      lineScores.push({ line, score: lineScore });
+      totalScore += lineScore;
+    });
+
+    scores.push(totalScore);
+    results.push(`<strong>Party ${i} Proposal:</strong> Total Score: ${totalScore.toFixed(1)}<br>` +
+                 lineScores.map(ls => `&emsp;"${ls.line}" → Score: ${ls.score.toFixed(1)}`).join('<br>'));
+
+    if (totalScore > bestScore) {
+      bestScore = totalScore;
+      bestParty = i;
+    }
+  }
+
+  let finalDecision = bestScore <= 0
+    ? "⚠️ No strong proposals provided."
+    : `✅ Best Proposal: Party ${bestParty} (Highest Score: ${bestScore.toFixed(1)})`;
+
+  resultDiv.innerHTML = `<strong>Industry:</strong> ${domain}<br>
+                         <strong>Deal On:</strong> ${dealOn}<br><br>` +
+                         results.join('<br><br>') +
+                         `<br><br><strong>${finalDecision}</strong>`;
+
+  // Chart
+  const colors = ['#2980b9', '#27ae60', '#f39c12', '#8e44ad', '#c0392b', '#16a085', '#d35400', '#2c3e50', '#e67e22', '#7f8c8d'];
+
+  const ctx = document.getElementById('resultChart').getContext('2d');
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: Array.from({ length: partyCount }, (_, i) => `Party ${i+1}`),
+      datasets: [{
+        label: 'Total Score',
+        data: scores,
+        backgroundColor: colors.slice(0, partyCount), // different color for each party
+        borderColor: '#fff',
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: {
+          ticks: { font: { size: 14 } },
+          grid: { display: false },
+          barPercentage: 0.6,
+          categoryPercentage: 0.6
+        },
+        y: { beginAtZero: true, title: { display: true, text: 'Score' } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+// Logout function outside
+function logout() {
+  fetch(`http://localhost:5000/logout`, { method: 'POST', credentials: 'include' })
+    .then(() => { window.location.href = 'index.html'; })
+    .catch(() => { window.location.href = 'index.html'; });
+}
+</script>
+
+
+</body>
+</html>
